@@ -10,7 +10,7 @@ on:
       boot_url:
         description: "URL du boot.img a patcher"
         required: false
-        default: "https://download.pixelos.net/seventeen/sunny/recovery/boot-sunny_20261028_0537.img"
+        default: "https://download.pixelos.net/seventeen/sunny/recovery/boot-sunny_20261112_2328.img"
 
 permissions:
   contents: read
@@ -230,7 +230,7 @@ jobs:
           clang --version
           ld.lld --version
           llvm-ar --version | head -n1
-          
+
       - name: Télécharger et appliquer les patchs KernelSU et SuSFS
         run: |
           git clone --depth=1 -b main https://github.com/nanix06/Patch_Ksu_SuSFS.git patches
@@ -264,7 +264,7 @@ jobs:
 
           grep -q 'ksu_handle_newfstat_ret' fs/stat.c
           grep -q 'ksu_handle_fstat64_ret' fs/stat.c
-          echo "OK: hooks newfstat/fstat64 presents dans fs/stat.c"   
+          echo "OK: hooks newfstat/fstat64 presents dans fs/stat.c"
 
       - name: Ajouter KernelSU-Next
         run: |
@@ -372,6 +372,15 @@ jobs:
           grep -q 'z_erofs' fs/erofs/zdata.c
           grep -q 'erofs_read_superblock' fs/erofs/super.c
 
+          # Controle strict de TOUS les fichiers recuperes : aucun ne doit etre
+          # une page HTML (erreur d'un miroir renvoyee en HTTP 200).
+          for f in fs/erofs/* include/trace/events/erofs.h; do
+            if grep -qiE '<html|<!doctype' "$f"; then
+              echo "ERREUR: $f ressemble a une page HTML, pas a du source" >&2
+              exit 1
+            fi
+          done
+
           # Cablage kbuild (deja present sur ce noyau, rendu idempotent).
           if ! grep -q 'source "fs/erofs/Kconfig"' fs/Kconfig; then
             if grep -q '^endif # MISC_FILESYSTEMS$' fs/Kconfig; then
@@ -421,6 +430,9 @@ jobs:
             --set-str LOCALVERSION "-STRIX-HOPE"
 
           # EROFS (version reprise du noyau sunny)
+          # LZ4_DECOMPRESS est requis par EROFS_FS_ZIP : sans lui, olddefconfig
+          # desactiverait EROFS_FS_ZIP en silence.
+          ./scripts/config --file out/.config --enable LZ4_DECOMPRESS
           ./scripts/config --file out/.config --enable EROFS_FS
           ./scripts/config --file out/.config --disable EROFS_FS_DEBUG
           ./scripts/config --file out/.config --enable EROFS_FS_XATTR
@@ -440,9 +452,11 @@ jobs:
             olddefconfig
 
           # EROFS doit survivre a olddefconfig.
+          grep -q '^CONFIG_LZ4_DECOMPRESS=y' out/.config
           grep -q '^CONFIG_EROFS_FS=y' out/.config
           grep -q '^CONFIG_EROFS_FS_ZIP=y' out/.config
           grep -q '^CONFIG_EROFS_FS_PCPU_KTHREAD=y' out/.config
+          grep -q '^CONFIG_EROFS_FS_PCPU_KTHREAD_HIPRI=y' out/.config
           echo "OK: EROFS actif dans out/.config"
 
       - name: Compiler le noyau
