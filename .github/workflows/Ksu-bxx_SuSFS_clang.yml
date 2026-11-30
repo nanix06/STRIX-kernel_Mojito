@@ -1,4 +1,4 @@
-name: STRIX-bxx-KernelSu-clang
+name: STRIX-midori01-KernelSu-clang
 
 on:
   workflow_dispatch:
