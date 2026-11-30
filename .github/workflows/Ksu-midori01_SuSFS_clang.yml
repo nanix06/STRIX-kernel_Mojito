@@ -192,7 +192,7 @@ jobs:
           cp anykernel/anykernel.sh ak3/anykernel.sh
           cp release/Image anykernel/dtb anykernel/dtbo.img ak3/
 
-          ZIP="strix-ksu-Next-mojito-$(date +%Y%m%d)-hope.zip"
+          ZIP="strix-ksu-mojito-$(date +%Y%m%d)-hope.zip"
           (cd ak3 && zip -r9 "$GITHUB_WORKSPACE/release/$ZIP" * -x README.md)
 
       - name: Upload
