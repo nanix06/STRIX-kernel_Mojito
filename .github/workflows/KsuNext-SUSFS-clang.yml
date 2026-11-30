@@ -29,6 +29,22 @@ jobs:
           fetch-depth: 1
           submodules: recursive
 
+      - name: Récupérer les fichiers AnyKernel
+        run: |
+          set -euo pipefail
+          BASE="https://raw.githubusercontent.com/nanix06/Patch_Ksu_SuSFS/main/Images"
+          mkdir -p anykernel
+          for f in anykernel.sh dtb dtbo.img; do
+            for i in 1 2 3; do
+              if curl -fL --retry 5 --retry-all-errors --connect-timeout 30 \
+                -o "anykernel/$f" "$BASE/$f"; then
+                break
+              fi
+              sleep $((i * 5))
+            done
+            test -s "anykernel/$f"
+          done
+
       - name: Installer les dépendances
         run: |
           sudo apt-get update
@@ -160,13 +176,34 @@ jobs:
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_COMPAT="$CROSS_COMPILE_COMPAT" \
             LLVM=1 LLVM_IAS=1
 
-      - name: Préparer les fichiers
+      - name: Préparer le noyau
         run: |
+          test -f anykernel/anykernel.sh
+          test -f anykernel/dtb
+          test -f anykernel/dtbo.img
           mkdir -p release
-          cp out/arch/arm64/boot/Image.gz release/ 2>/dev/null || true
-          cp out/arch/arm64/boot/Image.gz-dtb release/ 2>/dev/null || true
-          cp out/arch/arm64/boot/Image release/ 2>/dev/null || true
-          sha256sum release/* > release/SHA256SUMS
+          if [ -f out/arch/arm64/boot/Image ]; then
+            cp out/arch/arm64/boot/Image release/Image
+          elif [ -f out/arch/arm64/boot/Image.gz-dtb ]; then
+            gzip -dc out/arch/arm64/boot/Image.gz-dtb > release/Image 2>/dev/null || true
+          elif [ -f out/arch/arm64/boot/Image.gz ]; then
+            gzip -dc out/arch/arm64/boot/Image.gz > release/Image
+          fi
+          test -s release/Image
+          cp anykernel/dtb anykernel/dtbo.img release/
+
+      - name: Construire le zip AnyKernel
+        run: |
+          set -euo pipefail
+          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git ak3
+          cp anykernel/anykernel.sh ak3/anykernel.sh
+          cp release/Image anykernel/dtb anykernel/dtbo.img ak3/
+
+          ZIP="strix-ksu-Next-mojito-$(date +%Y%m%d)-hope.zip"
+          (cd ak3 && zip -r9 "$GITHUB_WORKSPACE/release/$ZIP" * -x README.md)
+
+          cd release
+          sha256sum Image dtb dtbo.img "$ZIP" > SHA256SUMS
 
       - name: Envoyer l'artefact
         uses: actions/upload-artifact@v4
