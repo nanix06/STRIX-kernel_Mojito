@@ -190,7 +190,6 @@ jobs:
             gzip -dc out/arch/arm64/boot/Image.gz > release/Image
           fi
           test -s release/Image
-          cp anykernel/dtb anykernel/dtbo.img release/
 
       - name: Construire le zip AnyKernel
         run: |
@@ -202,12 +201,9 @@ jobs:
           ZIP="strix-ksu-Next-mojito-$(date +%Y%m%d)-hope.zip"
           (cd ak3 && zip -r9 "$GITHUB_WORKSPACE/release/$ZIP" * -x README.md)
 
-          cd release
-          sha256sum Image dtb dtbo.img "$ZIP" > SHA256SUMS
-
       - name: Envoyer l'artefact
         uses: actions/upload-artifact@v4
         with:
           name: Mojito-STRIX-KSU-NEXT
-          path: release/
+          path: release/*.zip
           if-no-files-found: error
