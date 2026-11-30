@@ -167,9 +167,37 @@ jobs:
           [ -f release/Image.gz ] || gzip -c release/Image > release/Image.gz
           (cd release && sha256sum Image* > SHA256SUMS)
 
+      - name: Construire le zip AnyKernel
+        run: |
+          set -euo pipefail
+          BASE="https://raw.githubusercontent.com/nanix06/Patch_Ksu_SuSFS/main/Images"
+          mkdir -p anykernel
+          for f in anykernel.sh dtb dtbo.img; do
+            for i in 1 2 3; do
+              if curl -fL --retry 5 --retry-all-errors --connect-timeout 30 \
+                -o "anykernel/$f" "$BASE/$f"; then
+                break
+              fi
+              sleep $((i * 5))
+            done
+            test -s "anykernel/$f"
+          done
+
+          if [ ! -f release/Image ]; then
+            gzip -dc release/Image.gz > release/Image
+          fi
+          test -s release/Image
+
+          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git ak3
+          cp anykernel/anykernel.sh ak3/anykernel.sh
+          cp release/Image anykernel/dtb anykernel/dtbo.img ak3/
+
+          ZIP="strix-ksu-Next-mojito-$(date +%Y%m%d)-hope.zip"
+          (cd ak3 && zip -r9 "$GITHUB_WORKSPACE/release/$ZIP" * -x README.md)
+
       - name: Upload
         uses: actions/upload-artifact@v4
         with:
           name: Mojito-STRIX-KernelSU
-          path: release/
+          path: release/*.zip
           if-no-files-found: error
